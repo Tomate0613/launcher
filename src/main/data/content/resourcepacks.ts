@@ -28,7 +28,7 @@ export class ResourcepacksContent extends Content {
   }
 
   getPath(...paths: string[]): string {
-    return path.join(this.modpack.dir, 'resourcepacks', ...paths);
+    return path.join(this.modpack.gameDir, 'resourcepacks', ...paths);
   }
 
   getDisabledPath(...paths: string[]): string {

@@ -28,7 +28,7 @@ export class ShaderpacksContent extends Content {
   }
 
   getPath(...paths: string[]): string {
-    return path.join(this.modpack.dir, 'shaderpacks', ...paths);
+    return path.join(this.modpack.gameDir, 'shaderpacks', ...paths);
   }
 
   getDisabledPath(...paths: string[]): string {

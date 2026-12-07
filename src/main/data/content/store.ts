@@ -13,6 +13,10 @@ async function getHash(filePath: string) {
   return crypto.createHash('sha1').update(file).digest('hex');
 }
 
+async function copyFile(source: string, target: string) {
+  await fs.copyFile(source, target, fs.constants.COPYFILE_FICLONE);
+}
+
 async function locked<T>(key: string, func: () => Promise<T>) {
   const lock = locks.get(key);
   if (lock) {
@@ -59,13 +63,13 @@ export async function wrapDownload(
   });
 
   await fs.rm(targetPath, { force: true });
-  return fs.link(path.resolve(storeItemPath), path.resolve(targetPath));
+  return copyFile(path.resolve(storeItemPath), path.resolve(targetPath));
 }
 
 export async function registerInStore(filePath: string) {
   const stat = await fs.stat(filePath);
 
-  if (!stat.isFile() || stat.nlink !== 1) {
+  if (!stat.isFile()) {
     return;
   }
 
@@ -75,10 +79,11 @@ export async function registerInStore(filePath: string) {
   try {
     await fs.access(storeItemPath);
     await fs.rm(filePath, { force: true });
-    return fs.link(path.resolve(storeItemPath), path.resolve(filePath));
+    await copyFile(storeItemPath, filePath);
+    return;
   } catch {}
 
-  return fs.link(path.resolve(filePath), path.resolve(storeItemPath));
+  await copyFile(filePath, storeItemPath);
 }
 
 export async function registerInStoreFromDirectory(directory: string) {
@@ -90,23 +95,24 @@ export async function registerInStoreFromDirectory(directory: string) {
 }
 
 export async function gcStore() {
-  logger.log('Running gc');
-  getState().storeGcLastRunDate = Date.now();
-
-  const storeItems = await fs.readdir(storePath);
-
-  for (const storeItem of storeItems) {
-    const storeItemPath = path.join(storePath, storeItem);
-
-    await locked(storeItem, async () => {
-      const stat = await fs.stat(storeItemPath);
-
-      if (stat.nlink === 1) {
-        logger.log(`Clearing store item ${storeItem}`);
-        await fs.rm(storeItemPath);
-      }
-    });
-  }
+  // TODO
+  // logger.log('Running gc');
+  // getState().storeGcLastRunDate = Date.now();
+  //
+  // const storeItems = await fs.readdir(storePath);
+  //
+  // for (const storeItem of storeItems) {
+  //   const storeItemPath = path.join(storePath, storeItem);
+  //
+  //   await locked(storeItem, async () => {
+  //     const stat = await fs.stat(storeItemPath);
+  //
+  //     if (stat.nlink === 1) {
+  //       logger.log(`Clearing store item ${storeItem}`);
+  //       await fs.rm(storeItemPath);
+  //     }
+  //   });
+  // }
 }
 
 export async function validateStore() {

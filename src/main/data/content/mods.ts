@@ -37,7 +37,7 @@ export class ModsContent extends Content {
   }
 
   getPath(...paths: string[]): string {
-    return path.join(this.modpack.dir, 'mods', ...paths);
+    return path.join(this.modpack.gameDir, 'mods', ...paths);
   }
 
   getDisabledPath(...paths: string[]): string {
