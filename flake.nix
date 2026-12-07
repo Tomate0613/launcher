@@ -164,7 +164,7 @@
                 lockFile = ./mc-wrapper/Cargo.lock;
 
                 outputHashes = {
-                  "modrinth-sandbox-0.1.0" = "sha256-T/AMMmsUrXfJf2UVTaVq0djjyN+9+CjMJhr5fy5n1AQ=";
+                  "modrinth-sandbox-0.1.0" = "sha256-RkgrnUExngActv2yOWthWMqWMAYjOaQ5t8Im2s5kc4o=";
                 };
               };
             });
