@@ -2,8 +2,8 @@ mod minecraft;
 
 use clap::Arg;
 
+use anyhow::{Context, Result};
 use clap::ArgAction::SetTrue;
-use eyre::{Context, Result};
 use interprocess::TryClone;
 use interprocess::local_socket::{GenericFilePath, ListenerOptions, prelude::*};
 
@@ -17,7 +17,6 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot::Sender;
 use uuid::Uuid;
 
-use core::panic;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
@@ -76,6 +75,7 @@ fn read_buffer(buf: &SharedBuffer) -> Vec<LineData> {
 #[serde(rename_all = "camelCase")]
 #[derive(Clone)]
 struct Summary {
+    launcher_sandbox_path: String,
     root_path: String,
     jre_path: String,
     classpath: Vec<String>,
@@ -94,12 +94,20 @@ struct SingleAuth(String);
 
 impl SandboxApiLauncher for SingleAuth {
     fn login(&self, _: Uuid, token: Sender<Arc<str>>) {
+        println!("Doing auth stuff");
         token.send(self.0.clone().into()).ok();
     }
 }
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    let subscriber = tracing_subscriber::FmtSubscriber::builder()
+        .with_max_level(tracing::Level::TRACE)
+        .with_ansi(false)
+        .finish();
+
+    tracing::subscriber::set_global_default(subscriber).expect("setting default subscriber failed");
+
     if modrinth_sandbox::helper::run_default()? {
         return Ok(());
     }
@@ -182,7 +190,7 @@ async fn main() -> Result<()> {
         },
     )
     .await
-    .wrap_err("Failed to spawn game")?;
+    .context("Failed to spawn game")?;
 
     create_socket(shared_buffer, shared_stream, instance_id).expect("Failed to create socket");
 
@@ -282,35 +290,38 @@ where
         .map(String::into)
         .collect();
 
-    let command = MinecraftCommand {
-        instance_path: summary.root_path.into(),
-        jre_path: summary.jre_path.into(),
-        classpath: summary.classpath.into_iter().map(String::into).collect(),
-        natives_path: summary.natives_path.into(),
-        assets_path: summary.assets_path.into(),
-        jvm_args: summary.jvm_args.into_iter().map(String::into).collect(),
-        main_class: summary.main_class.into(),
-        main_class_args,
+    let mut command = MinecraftCommand::default();
+    command.instance_path = summary.root_path.into();
+    command.jre_path = summary.jre_path.into();
+    command.classpath = summary.classpath.into_iter().map(String::into).collect();
+    command.natives_path = summary.natives_path.into();
+    command.assets_path = summary.assets_path.into();
+    command.jvm_args = summary.jvm_args.into_iter().map(String::into).collect();
+    command.main_class = summary.main_class.into();
+    command.main_class_args = main_class_args;
 
-        granted_paths: vec![],
-        persistent_dir,
+    command.read_write_paths = vec![];
+    command.read_only_paths = summary
+        .extra_readonly
+        .into_iter()
+        .map(PathBuf::from)
+        .collect();
+    command.persistent_dir = Some(persistent_dir);
 
-        sandbox_api_child: Some(child),
-        java_agent: None,
-        logging_config: None,
-        extra_environment,
+    command.sandbox_api_child = Some(child);
+    command.extra_environment = extra_environment;
+    command.launcher_files_dir = Some(summary.launcher_sandbox_path.into());
 
-        stdin: modrinth_sandbox::SandboxStdio::Null,
-        stdout: modrinth_sandbox::SandboxStdio::Pipe,
-        stderr: modrinth_sandbox::SandboxStdio::Pipe,
-    };
+    command.stdin = modrinth_sandbox::SandboxStdio::Null;
+    command.stdout = modrinth_sandbox::SandboxStdio::Pipe;
+    command.stderr = modrinth_sandbox::SandboxStdio::Pipe;
 
     println!("Spawning game");
 
     let sandbox_env = if sandbox {
         SandboxEnv::new()
             .await
-            .wrap_err("creating sandbox environment")?
+            .context("creating sandbox environment")?
     } else {
         SandboxEnv::noop()
     };
@@ -318,11 +329,11 @@ where
     let mut command = if sandbox {
         modrinth_sandbox::minecraft::setup_minecraft_command(command)
             .await
-            .wrap_err("creating Minecraft sandbox command")?
+            .context("creating Minecraft sandbox command")?
     } else {
         minecraft::setup_minecraft_command_unsandboxed(command)
             .await
-            .wrap_err("creating Minecraft unsandboxed command")?
+            .context("creating Minecraft unsandboxed command")?
     };
 
     command
@@ -330,15 +341,12 @@ where
         .insert(SandboxArg::from("LD_LIBRARY_PATH"));
     command
         .read_only_paths
-        .extend(summary.extra_readonly.into_iter().map(PathBuf::from));
-    command
-        .read_only_paths
         .push(PathBuf::from("/run/opengl-driver"));
 
     let mut child = sandbox_env
         .spawn(command)
         .await
-        .wrap_err("running Minecraft")?;
+        .context("running Minecraft")?;
 
     let stdout = child.stdout.take().expect("Failed to capture stdout");
     let stderr = child.stderr.take().expect("Failed to capture stderr");
@@ -361,11 +369,9 @@ where
                 let json = serde_json::to_string(&resp).unwrap();
 
                 if let Some(ref mut stream) = *stdout_stream.lock().unwrap() {
-                    writeln!(stream, "{}", json).unwrap(); // TODO
+                    writeln!(stream, "{}", json).unwrap();
                     stream.flush().unwrap();
                 }
-
-                println!("stdout: {}", line);
 
                 push_to_ringbuffer(&stdout_buffer, LineType::Stdout, line);
             }
@@ -384,11 +390,9 @@ where
                 let json = serde_json::to_string(&resp).unwrap();
 
                 if let Some(ref mut stream) = *stderr_stream.lock().unwrap() {
-                    writeln!(stream, "{}", json).unwrap(); // TODO
+                    writeln!(stream, "{}", json).unwrap();
                     stream.flush().unwrap();
                 }
-
-                println!("stderr: {}", line);
 
                 push_to_ringbuffer(&stderr_buffer, LineType::Stderr, line);
             }

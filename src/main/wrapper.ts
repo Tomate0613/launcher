@@ -125,6 +125,8 @@ export async function spawnWrapper(
   summary.jrePath = path.dirname(path.dirname(launchOptions.javaPath));
   delete summary.javaPath;
 
+  summary.launcherSandboxPath = sandboxPath;
+
   summary.uuid = auth.uuid;
   summary.token = auth.access_token;
 

@@ -1,6 +1,6 @@
 use std::{ffi::OsString, path::Path};
 
-use eyre::{Result, ensure};
+use anyhow::{Result, ensure};
 use modrinth_sandbox::{SandboxArg, SandboxCommand, minecraft::MinecraftCommand};
 
 const CLASSPATH_JVM_ARGUMENT: &str = "-cp";
@@ -121,7 +121,7 @@ pub async fn setup_minecraft_command_unsandboxed(
     minecraft: MinecraftCommand,
 ) -> Result<SandboxCommand> {
     let Ok(instance_path) = minecraft.instance_path.canonicalize() else {
-        return Err(eyre::eyre!("Instance path could not be canonicalized"));
+        return Err(anyhow::anyhow!("Instance path could not be canonicalized"));
     };
 
     let java_path = {
@@ -160,30 +160,26 @@ pub async fn setup_minecraft_command_unsandboxed(
     let mut extra_environment = minecraft.extra_environment;
     extra_environment.extend([("JAVA_HOME".into(), minecraft.jre_path.into())]);
 
-    Ok(SandboxCommand {
-        executable: java_path,
-        args,
-        ensure_dirs_exist: vec![],
-        read_only_paths: vec![],
-        read_write_paths: vec![],
-        working_directory: Some(instance_path),
-        passthrough_environment: MINECRAFT_PASSTHROUGH_ENVIRONMENT
-            .iter()
-            .map(|s| SandboxArg::from(*s))
-            .collect(),
-        extra_environment,
-        allow_network: true,
-        is_jvm: true,
-        die_with_parent: true,
-        stdin: minecraft.stdin,
-        stdout: minecraft.stdout,
-        stderr: minecraft.stderr,
-        app_container_name: "ModrinthMinecraftSandbox".into(),
-        app_container_description: "Sandbox for Minecraft instances created by `modrinth-sandbox`"
-            .into(),
-        on_start: vec![],
-        on_finish: vec![],
-    })
+    let mut command = SandboxCommand::default();
+    command.executable = java_path;
+    command.args = args;
+    command.working_directory = Some(instance_path);
+    command.passthrough_environment = MINECRAFT_PASSTHROUGH_ENVIRONMENT
+        .iter()
+        .map(|s| SandboxArg::from(*s))
+        .collect();
+    command.extra_environment = extra_environment;
+    command.allow_network = true;
+    command.is_jvm = true;
+    command.die_with_parent = true;
+    command.stdin = minecraft.stdin;
+    command.stdout = minecraft.stdout;
+    command.stderr = minecraft.stderr;
+    command.app_container_name = "ModrinthMinecraftSandbox".into();
+    command.app_container_description =
+        "Sandbox for Minecraft instances created by `modrinth-sandbox`".into();
+
+    return Ok(command);
 }
 
 fn jvm_path_argument(argument: &str, separator: &str, path: &Path) -> OsString {

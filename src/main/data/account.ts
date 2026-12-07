@@ -60,7 +60,7 @@ export type AccountFrontendData = {
 export function offlineAuth(name?: string, uuid?: string) {
   return {
     access_token: 'OFFLINE_ACCESS_TOKEN',
-    client_token: 'avc',
+    client_token: 'OFFLINE_ACCESS_TOKEN',
     uuid: uuid ?? randomUUID(),
     name: name ?? 'Offline',
     user_properties: {},
