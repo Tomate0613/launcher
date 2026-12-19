@@ -156,6 +156,9 @@
                 dbus
                 libseccomp
                 zstd
+                openssl
+                aws-lc
+                jdk25
               ];
 
               src = ./mc-wrapper;
