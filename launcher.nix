@@ -31,7 +31,7 @@ pkgs.mkPnpmPackage {
 
   nativeBuildInputs = with pkgs; [
     nodejs
-    pnpm
+    pnpm_12
     makeWrapper
   ];
 

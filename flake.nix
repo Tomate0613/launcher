@@ -67,7 +67,7 @@
           default = pkgs.mkShell {
             packages = with pkgs; [
               nodejs
-              pnpm
+              pnpm_12
               bubblewrap
               xdg-dbus-proxy
 
@@ -167,7 +167,7 @@
                 lockFile = ./mc-wrapper/Cargo.lock;
 
                 outputHashes = {
-                  "modrinth-sandbox-0.1.0" = "sha256-RkgrnUExngActv2yOWthWMqWMAYjOaQ5t8Im2s5kc4o=";
+                  "modrinth-sandbox-0.1.0" = "sha256-6SZo1TZKs5fn4G9G+EWB8KUF/OjZCKCgDtZ1vFlVQUg=";
                 };
               };
             });
