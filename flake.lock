@@ -34,11 +34,11 @@
     },
     "pnpm2nix": {
       "locked": {
-        "lastModified": 1787076568,
-        "narHash": "sha256-GqxDaYgpmDWQNgf92E6L4+IEuOcDOzJvvNyYUzrvT9Y=",
+        "lastModified": 1798223586,
+        "narHash": "sha256-iI8qp2Ls7TdyFmYJm2B9LXx7v91jwx4RMd3LhVu6NWw=",
         "owner": "Tomate0613",
         "repo": "nix-flakes",
-        "rev": "bfc1bbe0a54637a5f40138bed4521768a0453b4b",
+        "rev": "4ceb448eaed3f634e4b7bac2e3d6b2ea1e87b4f5",
         "type": "github"
       },
       "original": {
