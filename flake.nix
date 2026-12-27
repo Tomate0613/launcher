@@ -64,7 +64,7 @@
           default = pkgs.mkShell {
             packages = with pkgs; [
               nodejs
-              pnpm
+              pnpm_12
               bubblewrap
               xdg-dbus-proxy
 
