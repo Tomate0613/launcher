@@ -21,6 +21,7 @@ export function Lock<This2 extends Lockable, Args extends any[]>(
       try {
         const promise = target.call(this, ...args);
         this.lock.set(key, promise);
+        await promise;
       } finally {
         this.lock.delete(key);
       }
