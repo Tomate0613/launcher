@@ -136,25 +136,8 @@
 
           mc-wrapper =
             let
-              cargoLock = lib.fromTOML (lib.readFile ./packages/launcher/mc-wrapper/Cargo.lock);
-
               cargoToml = lib.fromTOML (lib.readFile ./packages/launcher/mc-wrapper/Cargo.toml);
-
-              sandboxPackage = lib.findFirst (
-                package: package.name == "modrinth-sandbox"
-              ) (throw "modrinth-sandbox not found in Cargo.lock") cargoLock.package;
-
-              sandboxRevision = lib.last (lib.splitString "#" sandboxPackage.source);
-
-              modrinthHash = "sha256-6SZo1TZKs5fn4G9G+EWB8KUF/OjZCKCgDtZ1vFlVQUg=";
-
-              modrinthCode = pkgs.fetchFromGitHub {
-                owner = "modrinth";
-                repo = "code";
-                rev = sandboxRevision;
-                hash = modrinthHash;
-              };
-
+              gradle = pkgs.gradle_9;
             in
             pkgs.rustPlatform.buildRustPackage (finalAttrs: {
               pname = cargoToml.package.name;
@@ -162,7 +145,8 @@
 
               nativeBuildInputs = with pkgs; [
                 pkg-config
-                gradle_9
+                gradle
+                jdk17
               ];
 
               buildInputs = with pkgs; [
@@ -176,20 +160,29 @@
 
               src = ./packages/launcher/mc-wrapper;
 
-              mitmCache = pkgs.gradle.fetchDeps {
+              mitmCache = gradle.fetchDeps {
                 inherit (finalAttrs) pname;
                 data = ./nix/mc-wrapper-gradle-deps.json;
                 pkg = mc-wrapper;
               };
 
+              env = {
+                MODRINTH_SANDBOX_GRADLE = pkgs.writeShellScript "mc-wrapper-gradle" ''
+                  exec ${lib.getExe gradle} $NIX_GRADLEFLAGS_COMPILE "$@"
+                '';
+              };
+
+              preBuild = ''
+                local nixGradleFlags=()
+                concatTo nixGradleFlags gradleFlags gradleFlagsArray
+                export NIX_GRADLEFLAGS_COMPILE="''${nixGradleFlags[@]}"
+              '';
+
               gradleUpdateScript = ''
                 runHook preBuild
                 runHook preGradleUpdate
 
-                cp -r ${modrinthCode} modrinth-code
-                chmod -R u+w modrinth-code
-
-                cd modrinth-code/packages/modrinth-sandbox/agent
+                cd vendor/modrinth-sandbox/agent
                 gradle nixDownloadDeps
 
                 runHook postGradleUpdate
@@ -207,10 +200,6 @@
 
               cargoLock = {
                 lockFile = ./packages/launcher/mc-wrapper/Cargo.lock;
-
-                outputHashes = {
-                  "modrinth-sandbox-0.1.0" = modrinthHash;
-                };
               };
             });
         }
