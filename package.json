@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "dev": "pnpm --filter tomate-launcher dev",
-    "build": "pnpm --filter \"...tomate-launcher\" build",
+    "build": "pnpm --filter \"tomate-launcher...\" build",
     "typecheck": "pnpm --filter tomate-launcher typecheck",
     "build:wrapper": "pnpm --filter tomate-launcher build:wrapper"
   }
