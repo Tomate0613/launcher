@@ -48,6 +48,10 @@ export const minecraftLibrariesPath = path.join(
   'libraries/',
 );
 export const minecraftAssetRootPath = path.join(minecraftRootPath, 'assets/');
+export const minecraftAssetSkinsPath = path.join(
+  minecraftAssetRootPath,
+  'skins/',
+);
 export const minecraftVersionDirectoryPath = path.join(
   minecraftRootPath,
   'versions/',
@@ -90,4 +94,5 @@ export function ensureAppDirectoriesExist() {
   ensureDirectoryExistsSync(persistentPath);
   ensureDirectoryExistsSync(sandboxPath);
   ensureDirectoryExistsSync(toolsPath);
+  ensureDirectoryExistsSync(minecraftAssetSkinsPath);
 }
