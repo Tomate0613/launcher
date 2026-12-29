@@ -1355,7 +1355,6 @@ dependencies = [
 [[package]]
 name = "modrinth-sandbox"
 version = "0.1.0"
-source = "git+https://github.com/modrinth/code.git#40db6f53103793ff08b8b725e09094a7091bba91"
 dependencies = [
  "anyhow",
  "ashpd",
