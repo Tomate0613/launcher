@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "tomate-mods": [
+        "../src/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "**/*",
+    "*"
+  ]
+}
