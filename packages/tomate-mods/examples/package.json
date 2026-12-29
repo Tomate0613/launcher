@@ -14,6 +14,6 @@
   "devDependencies": {
     "electron": "^39.2.7",
     "examples": "link:",
-    "tomate-loaders": "github:Tomate0613/tomate-loaders"
+    "tomate-loaders": "workspace:"
   }
 }

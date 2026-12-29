@@ -15,7 +15,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit --composite false",
     "build": "pnpm build:esm && pnpm build:cjs",
-    "build:esm": "tsc -p tsconfig.esm.json --listEmittedFiles",
+    "build:esm": "tsc -p tsconfig.esm.json",
     "build:cjs": "tsc -p tsconfig.cjs.json",
     "prepare": "pnpm build",
     "script": "node scripts/index.ts",
@@ -37,8 +37,7 @@
   },
   "dependencies": {
     "adm-zip": "^0.6.1",
-    "axios": "^1.23.0",
-    "tomate-launcher-core": "link:"
+    "axios": "^1.23.0"
   },
   "files": [
     "dist"

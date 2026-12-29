@@ -1,5 +1,5 @@
 {
-  "name": "tomate-launcher",
+  "name": "tomate-launcher-workspace",
   "private": true,
   "scripts": {
     "dev": "pnpm --filter tomate-launcher dev",
