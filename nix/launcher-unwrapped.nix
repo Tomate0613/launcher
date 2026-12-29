@@ -47,9 +47,9 @@ pkgs.stdenv.mkDerivation (finalAttrs: {
     runHook preBuild
 
     pnpm build
-    pnpm exec electron-builder \
+    pnpm --filter tomate-launcher exec electron-builder \
       --dir \
-      -c.electronDist=${if pkgs.stdenv.hostPlatform.isDarwin then "." else "electron-dist"} \
+      -c.electronDist=${if pkgs.stdenv.hostPlatform.isDarwin then "../.." else "../../electron-dist"} \
       -c.electronVersion=${electron.version}
 
     runHook postBuild

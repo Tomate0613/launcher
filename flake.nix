@@ -136,7 +136,25 @@
 
           mc-wrapper =
             let
+              cargoLock = lib.fromTOML (lib.readFile ./packages/launcher/mc-wrapper/Cargo.lock);
+
               cargoToml = lib.fromTOML (lib.readFile ./packages/launcher/mc-wrapper/Cargo.toml);
+
+              sandboxPackage = lib.findFirst (
+                package: package.name == "modrinth-sandbox"
+              ) (throw "modrinth-sandbox not found in Cargo.lock") cargoLock.package;
+
+              sandboxRevision = lib.last (lib.splitString "#" sandboxPackage.source);
+
+              modrinthHash = "sha256-6SZo1TZKs5fn4G9G+EWB8KUF/OjZCKCgDtZ1vFlVQUg=";
+
+              modrinthCode = pkgs.fetchFromGitHub {
+                owner = "modrinth";
+                repo = "code";
+                rev = sandboxRevision;
+                hash = modrinthHash;
+              };
+
             in
             pkgs.rustPlatform.buildRustPackage (finalAttrs: {
               pname = cargoToml.package.name;
@@ -168,7 +186,10 @@
                 runHook preBuild
                 runHook preGradleUpdate
 
-                cd packages/modrinth-sandbox/agent
+                cp -r ${modrinthCode} modrinth-code
+                chmod -R u+w modrinth-code
+
+                cd modrinth-code/packages/modrinth-sandbox/agent
                 gradle nixDownloadDeps
 
                 runHook postGradleUpdate
@@ -188,7 +209,7 @@
                 lockFile = ./packages/launcher/mc-wrapper/Cargo.lock;
 
                 outputHashes = {
-                  "modrinth-sandbox-0.1.0" = "sha256-6SZo1TZKs5fn4G9G+EWB8KUF/OjZCKCgDtZ1vFlVQUg=";
+                  "modrinth-sandbox-0.1.0" = modrinthHash;
                 };
               };
             });
