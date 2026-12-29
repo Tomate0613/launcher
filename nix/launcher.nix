@@ -1,13 +1,16 @@
 {
   pkgs,
   lib,
+  unwrapped,
   mc-wrapper,
   runtimeLibs,
   jdks,
   electron,
 }:
+
 let
-  pname = (lib.fromJSON (lib.readFile ../package.json)).name;
+  pname = "tomate-launcher";
+
   desktopItem = pkgs.makeDesktopItem {
     name = pname;
     exec = "${pname} %U";
@@ -17,70 +20,27 @@ let
     mimeTypes = [ "x-scheme-handler/tomate-launcher" ];
   };
 in
-pkgs.mkPnpmPackage {
+pkgs.stdenvNoCC.mkDerivation {
   inherit pname;
-  version = (lib.fromJSON (lib.readFile ../package.json)).version;
+  version = unwrapped.version;
 
-  src = ../.;
-  lockFile = ./pnpm-lock.yaml;
+  dontUnpack = true;
+  dontBuild = true;
 
-  env = {
-    ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
-  };
-
-  nativeBuildInputs = with pkgs; [
-    nodejs
-    pnpm_12
-    makeWrapper
-  ];
-
-  buildCommand = "build:linux";
-
-  buildDependencies = [
-    "@doublekekse/find-java"
-    "tomate-launcher-core"
-    "tomate-mods"
-    "tomate-loaders"
-    "electron-vite"
-  ];
-
-  outDir = "dist";
-
-  preBuild =
-    lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
-      cp -r ${electron.dist}/Electron.app .
-      chmod -R u+w Electron.app
-    ''
-    + lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
-      cp -r ${electron.dist} electron-dist
-      chmod -R u+w electron-dist
-    '';
-
-  buildPhase = ''
-    runHook preBuild
-
-    pnpm build
-    pnpm exec electron-builder \
-      --dir \
-      -c.electronDist=${if pkgs.stdenv.hostPlatform.isDarwin then "." else "electron-dist"} \
-      -c.electronVersion=${electron.version}
-
-    runHook postBuild
-  '';
+  nativeBuildInputs = [ pkgs.makeWrapper ];
 
   installPhase = ''
-    mkdir -p $out/opt
-    mv dist/*unpacked/resources $out/opt/TomateLauncher
+    mkdir -p $out/opt $out/bin
+    ln -s ${unwrapped}/opt/TomateLauncher $out/opt/TomateLauncher
 
     mkdir -p $out/share/applications
     cp ${desktopItem}/share/applications/* $out/share/applications
 
     mkdir -p $out/share/icons/hicolor/512x512/apps
-    cp assets/icon.png $out/share/icons/hicolor/512x512/apps/dev.doublekekse.launcher.png
-  '';
+    cp ${../packages/launcher/assets/icon.png} \
+      $out/share/icons/hicolor/512x512/apps/dev.doublekekse.launcher.png
 
-  postFixup = lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
-    makeWrapper ${electron}/bin/electron $out/bin/tomate-launcher \
+    makeWrapper ${electron}/bin/electron $out/bin/${pname} \
       --prefix PATH : ${
         lib.makeBinPath (
           with pkgs;
@@ -96,6 +56,6 @@ pkgs.mkPnpmPackage {
       --set MC_WRAPPER_PATH ${mc-wrapper}/bin/${mc-wrapper.pname} \
       --set LD_LIBRARY_PATH ${pkgs.addDriverRunpath.driverLink}/lib:${lib.makeLibraryPath (runtimeLibs pkgs)} \
       --set TOMATE_LAUNCHER_JDKS ${lib.makeBinPath jdks} \
-      --set ELECTRON_FORCE_IS_PACKAGED 1 \
+      --set ELECTRON_FORCE_IS_PACKAGED 1
   '';
 }

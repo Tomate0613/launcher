@@ -3,13 +3,11 @@
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
-    pnpm2nix.url = "github:Tomate0613/nix-flakes/pnpm";
   };
 
   outputs =
     {
       nixpkgs,
-      pnpm2nix,
       self,
     }:
 
@@ -115,19 +113,20 @@
         let
           pkgs = import nixpkgs {
             inherit system;
-            overlays = [ pnpm2nix.overlays.default ];
           };
           lib = pkgs.lib;
+          electron = pkgs.electron_45;
         in
         rec {
-          default = pkgs.callPackage ./nix/launcher.nix {
-            inherit
-              runtimeLibs
-              ;
+          default = tomate-launcher;
 
-            mc-wrapper = self.packages.${system}.mc-wrapper;
+          tomate-launcher-unwrapped = pkgs.callPackage ./nix/launcher-unwrapped.nix {
+            inherit electron;
+          };
 
-            electron = pkgs.electron_45;
+          tomate-launcher = pkgs.callPackage ./nix/launcher.nix {
+            unwrapped = tomate-launcher-unwrapped;
+            inherit mc-wrapper runtimeLibs electron;
 
             jdks = with pkgs; [
               jdk21
@@ -137,7 +136,7 @@
 
           mc-wrapper =
             let
-              cargoToml = lib.fromTOML (lib.readFile ./mc-wrapper/Cargo.toml);
+              cargoToml = lib.fromTOML (lib.readFile ./packages/launcher/mc-wrapper/Cargo.toml);
             in
             pkgs.rustPlatform.buildRustPackage (finalAttrs: {
               pname = cargoToml.package.name;
@@ -145,7 +144,7 @@
 
               nativeBuildInputs = with pkgs; [
                 pkg-config
-                  gradle_9
+                gradle_9
               ];
 
               buildInputs = with pkgs; [
@@ -157,13 +156,12 @@
                 jdk25
               ];
 
-              src = ./mc-wrapper;
-
+              src = ./packages/launcher/mc-wrapper;
 
               mitmCache = pkgs.gradle.fetchDeps {
                 inherit (finalAttrs) pname;
                 data = ./nix/mc-wrapper-gradle-deps.json;
-                  pkg = mc-wrapper;
+                pkg = mc-wrapper;
               };
 
               gradleUpdateScript = ''
@@ -186,16 +184,14 @@
 
               __darwinAllowLocalNetworking = true;
 
-
               cargoLock = {
-                lockFile = ./mc-wrapper/Cargo.lock;
+                lockFile = ./packages/launcher/mc-wrapper/Cargo.lock;
 
                 outputHashes = {
                   "modrinth-sandbox-0.1.0" = "sha256-6SZo1TZKs5fn4G9G+EWB8KUF/OjZCKCgDtZ1vFlVQUg=";
                 };
               };
             });
-          tomate-launcher = default;
         }
       );
 
