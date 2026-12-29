@@ -1,6 +1,5 @@
 {
   pkgs,
-  pkgsOld,
   lib,
   mc-wrapper,
   runtimeLibs,
@@ -8,7 +7,7 @@
   electron,
 }:
 let
-  pname = (lib.fromJSON (lib.readFile ./package.json)).name;
+  pname = (lib.fromJSON (lib.readFile ../package.json)).name;
   desktopItem = pkgs.makeDesktopItem {
     name = pname;
     exec = "${pname} %U";
@@ -20,9 +19,9 @@ let
 in
 pkgs.mkPnpmPackage {
   inherit pname;
-  version = (lib.fromJSON (lib.readFile ./package.json)).version;
+  version = (lib.fromJSON (lib.readFile ../package.json)).version;
 
-  src = ./.;
+  src = ../.;
   lockFile = ./pnpm-lock.yaml;
 
   env = {

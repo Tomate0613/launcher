@@ -3,14 +3,12 @@
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
-    nixpkgs-old.url = "github:nixos/nixpkgs/eaad089433ca2bb662274377d33df3d0e51ef28b";
     pnpm2nix.url = "github:Tomate0613/nix-flakes/pnpm";
   };
 
   outputs =
     {
       nixpkgs,
-      nixpkgs-old,
       pnpm2nix,
       self,
     }:
@@ -22,7 +20,6 @@
       forAllSystems = lib.genAttrs systems;
 
       nixpkgsFor = forAllSystems (system: nixpkgs.legacyPackages.${system});
-      nixpkgsOldFor = forAllSystems (system: nixpkgs-old.legacyPackages.${system});
 
       runtimeLibs =
         pkgs: with pkgs; [
@@ -121,13 +118,11 @@
             overlays = [ pnpm2nix.overlays.default ];
           };
           lib = pkgs.lib;
-          pkgsOld = nixpkgsOldFor.${system};
         in
-        {
-          default = pkgs.callPackage ./launcher.nix {
+        rec {
+          default = pkgs.callPackage ./nix/launcher.nix {
             inherit
               runtimeLibs
-              pkgsOld
               ;
 
             mc-wrapper = self.packages.${system}.mc-wrapper;
@@ -150,6 +145,7 @@
 
               nativeBuildInputs = with pkgs; [
                 pkg-config
+                  gradle_9
               ];
 
               buildInputs = with pkgs; [
@@ -163,6 +159,34 @@
 
               src = ./mc-wrapper;
 
+
+              mitmCache = pkgs.gradle.fetchDeps {
+                inherit (finalAttrs) pname;
+                data = ./nix/mc-wrapper-gradle-deps.json;
+                  pkg = mc-wrapper;
+              };
+
+              gradleUpdateScript = ''
+                runHook preBuild
+                runHook preGradleUpdate
+
+                cd packages/modrinth-sandbox/agent
+                gradle nixDownloadDeps
+
+                runHook postGradleUpdate
+              '';
+
+              gradleFlags = [
+                "-Dfile.encoding=utf-8"
+                "--no-configuration-cache"
+              ];
+
+              dontUseGradleBuild = true;
+              dontUseGradleCheck = true;
+
+              __darwinAllowLocalNetworking = true;
+
+
               cargoLock = {
                 lockFile = ./mc-wrapper/Cargo.lock;
 
@@ -171,6 +195,7 @@
                 };
               };
             });
+          tomate-launcher = default;
         }
       );
 
