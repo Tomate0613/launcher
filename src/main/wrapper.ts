@@ -3,9 +3,6 @@ import cp from 'node:child_process';
 import { log } from '../common/logging/log';
 import { randomUUID } from 'node:crypto';
 import {
-  javaInstallationsPath,
-  log4jConfigPath,
-  minecraftRootPath,
   persistentPath,
   sandboxPath,
   socketsStatePath,
