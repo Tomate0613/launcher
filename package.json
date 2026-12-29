@@ -1,0 +1,39 @@
+{
+  "name": "@doublekekse/find-java",
+  "version": "1.0.0",
+  "description": "A utility to find or download java",
+  "main": "dist/cjs/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/esm/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit --composite false",
+    "build": "pnpm build:esm && pnpm build:cjs",
+    "build:esm": "tsc -p tsconfig.esm.json",
+    "build:cjs": "tsc -p tsconfig.cjs.json",
+    "prepare": "pnpm build",
+    "script": "node scripts/index.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/doublekekse/find-java.git"
+  },
+  "keywords": [
+    "java",
+    "utility"
+  ],
+  "files": [
+    "dist"
+  ],
+  "devDependencies": {
+    "@types/node": "^26.2.0",
+    "typescript": "^7.0.2"
+  },
+  "license": "MIT"
+}
