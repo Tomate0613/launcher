@@ -1,0 +1,45 @@
+{
+  "name": "tomate-mods",
+  "version": "1.0.0",
+  "description": "Common abstraction layer over the Modrinth and Curseforge api",
+  "main": "dist/cjs/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/esm/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js"
+    }
+  },
+  "scripts": {
+    "build": "pnpm build:esm && pnpm build:cjs",
+    "build:esm": "tsc -p tsconfig.esm.json",
+    "build:cjs": "tsc -p tsconfig.cjs.json",
+    "prepare": "pnpm build",
+    "script": "node scripts/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tomate0613/tomate-mods.git"
+  },
+  "author": "Tomate0613",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/Tomate0613/tomate-mods/issues"
+  },
+  "homepage": "https://github.com/Tomate0613/tomate-mods#readme",
+  "dependencies": {
+    "@xmcl/unzip": "^2.2.0",
+    "axios": "^1.23.0",
+    "murmur2": "^1.0.2",
+    "p-queue": "^9.3.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}
