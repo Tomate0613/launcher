@@ -26,7 +26,7 @@ runs:
       id: mc-wrapper-cache
       with:
         path: extra-binaries
-        key: mc-wrapper-${{ runner.os }}-${{ hashFiles('mc-wrapper/**', '.github/actions/build/action.yml') }}
+        key: mc-wrapper-${{ runner.os }}-${{ hashFiles('packages/launcher/mc-wrapper/**', '.github/actions/build/action.yml') }}
 
     - name: install dependencies
       run: pnpm i --frozen-lockfile
