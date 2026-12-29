@@ -1,0 +1,50 @@
+{
+  "name": "tomate-loaders",
+  "version": "2.0.2",
+  "description": "Provides metadata for minecraft modloaders",
+  "main": "dist/cjs/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/esm/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit --composite false",
+    "build": "pnpm build:esm && pnpm build:cjs",
+    "build:esm": "tsc -p tsconfig.esm.json",
+    "build:cjs": "tsc -p tsconfig.cjs.json",
+    "prepare": "pnpm build"
+  },
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "minecraft",
+    "mclc",
+    "fabric",
+    "forge",
+    "quilt",
+    "neoforge"
+  ],
+  "author": "Tomate0613",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tomate0613/tomate-loaders.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Tomate0613/tomate-loaders/issues"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "fast-xml-parser": "^5.10.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.2.0",
+    "minecraft-launcher-core": "^3.18.2",
+    "typescript": "^7.0.2"
+  }
+}
