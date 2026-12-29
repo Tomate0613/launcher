@@ -59,6 +59,12 @@ export function copyFilesWithRenameSync(srcDir: string, destDir: string) {
     }
 
     fsSync.copyFileSync(srcPath, destPath);
+    try {
+      const stats = fsSync.statSync(srcPath);
+      fsSync.utimesSync(destPath, stats.atime, stats.mtime);
+    } catch (e) {
+      logger.warn('Failed to preserve atime and mtime');
+    }
     logger.log(`Copied ${srcPath} to ${destPath}`);
   });
 }

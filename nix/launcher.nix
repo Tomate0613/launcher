@@ -7,7 +7,7 @@
   electron,
 }:
 let
-  pname = (lib.fromJSON (lib.readFile ./package.json)).name;
+  pname = (lib.fromJSON (lib.readFile ../package.json)).name;
   desktopItem = pkgs.makeDesktopItem {
     name = pname;
     exec = "${pname} %U";
@@ -19,9 +19,9 @@ let
 in
 pkgs.mkPnpmPackage {
   inherit pname;
-  version = (lib.fromJSON (lib.readFile ./package.json)).version;
+  version = (lib.fromJSON (lib.readFile ../package.json)).version;
 
-  src = ./.;
+  src = ../.;
   lockFile = ./pnpm-lock.yaml;
 
   env = {
@@ -92,6 +92,7 @@ pkgs.mkPnpmPackage {
       } \
       --add-flags $out/opt/TomateLauncher/app.asar \
       --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}" \
+      --set __GL_THREADED_OPTIMIZATIONS 0 \
       --set MC_WRAPPER_PATH ${mc-wrapper}/bin/${mc-wrapper.pname} \
       --set LD_LIBRARY_PATH ${pkgs.addDriverRunpath.driverLink}/lib:${lib.makeLibraryPath (runtimeLibs pkgs)} \
       --set TOMATE_LAUNCHER_JDKS ${lib.makeBinPath jdks} \

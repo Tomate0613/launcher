@@ -13,20 +13,20 @@ import {
 import { Serializable, SerializableProperty } from './serialization';
 import { loader, type LoaderId, type ModdedLoaderId } from 'tomate-loaders';
 import { randomUUID } from 'node:crypto';
-import { liner, type LaunchOptions, type Launcher } from 'tomate-launcher-core';
+import { liner, type Authorization, type LaunchOptions, type Launcher } from 'tomate-launcher-core';
 import {
   checkDefaults as checkJavaFinderDefaults,
   checkPath as checkJavaFinderPath,
   FoundJavaInstallations,
 } from '@doublekekse/find-java';
-import fs from 'fs-extra';
+import fsExtra from 'fs-extra';
 import type {
   Provider,
   ImplementedProvider,
   ProjectType,
   SearchResult,
 } from 'tomate-mods';
-import { Account } from './account';
+import { Account, offlineAuth } from './account';
 import { invoke } from '../api';
 import { getSettings, getState, modpacks } from '../data';
 import {
@@ -43,7 +43,11 @@ import { app, shell } from 'electron';
 import { ModsContent } from './content/mods';
 import type { GeneralModpackOptions } from './settings';
 import { tomateMods } from './content/lib';
-import type { ContentType, ResourceSource } from './content/content';
+import {
+  contentTypes,
+  type ContentType,
+  type ResourceSource,
+} from './content/content';
 import { ShaderpacksContent } from './content/shaderpacks';
 import { ResourcepacksContent } from './content/resourcepacks';
 import { error, FrontendError, showError } from '../error';
@@ -106,7 +110,7 @@ export class VanillaError extends Error {
 }
 
 export class Modpack extends Serializable implements ModpackData {
-  __version = '7';
+  __version = '8';
   dir: string;
 
   hasBeenLaunchedThisSession = false;
@@ -184,6 +188,7 @@ export class Modpack extends Serializable implements ModpackData {
 
     try {
       ensureDirectoryExistsSync(this.dir);
+      ensureDirectoryExistsSync(this.gameDir);
       this.defaults();
 
       this.save();
@@ -230,6 +235,7 @@ export class Modpack extends Serializable implements ModpackData {
         if (typeof this.java !== 'string') {
           this.java = undefined;
         }
+        this['__version'] = '6';
       }
       case '6': {
         if (this.externallyManaged) {
@@ -237,6 +243,40 @@ export class Modpack extends Serializable implements ModpackData {
         }
 
         this['__version'] = '7';
+      }
+      case '7': {
+        const destination = paths.join(this.dir, 'minecraft');
+
+        const excluded = new Set([
+          'minecraft',
+          'resourcepacks',
+          'shaderpacks',
+          'mods',
+          '.mods_work',
+          '.resourcepacks_work',
+          '.shaderpacks_work',
+          'icon.png',
+          'data.json',
+        ]);
+
+        fsExtra.mkdirSync(destination, { recursive: true });
+
+        this.logger.log('migrating', this.id);
+        for (const entry of fsExtra.readdirSync(this.dir)) {
+          if (excluded.has(entry)) continue;
+
+          fsExtra.cpSync(
+            paths.join(this.dir, entry),
+            paths.join(destination, entry),
+            {
+              recursive: true,
+              preserveTimestamps: true,
+            },
+          );
+        }
+        this.logger.log('done migrating for', this.id);
+
+        this['__version'] = '8';
       }
     }
 
@@ -270,17 +310,24 @@ export class Modpack extends Serializable implements ModpackData {
   }
 
   /**
-   * `${this.dir}/screenshots`
+   * `${this.dir}/.minecraft``
    */
-  get screenshotsPath() {
-    return paths.join(this.dir, 'screenshots');
+  get gameDir() {
+    return paths.join(this.dir, 'minecraft');
   }
 
   /**
-   * `${this.dir}/saves`
+   * `${this.gameDir}/screenshots`
+   */
+  get screenshotsPath() {
+    return paths.join(this.gameDir, 'screenshots');
+  }
+
+  /**
+   * `${this.gameDir}/saves`
    */
   get savesPath() {
-    return paths.join(this.dir, 'saves');
+    return paths.join(this.gameDir, 'saves');
   }
 
   setupContentDirectories() {
@@ -290,11 +337,11 @@ export class Modpack extends Serializable implements ModpackData {
   }
 
   defaults() {
-    if (!fs.existsSync(defaultsPath)) {
+    if (!fsExtra.existsSync(defaultsPath)) {
       return;
     }
 
-    fs.copySync(defaultsPath, this.dir, {
+    fsExtra.copySync(defaultsPath, this.gameDir, {
       overwrite: false,
       errorOnExist: false,
     });
@@ -352,7 +399,7 @@ export class Modpack extends Serializable implements ModpackData {
           throw error('Failed to get launch config', e);
         }
 
-        this.launchConfig.root = this.dir;
+        this.launchConfig.root = this.gameDir;
         this.logger.log('Using cached launch config instead');
       }
     }
@@ -369,7 +416,7 @@ export class Modpack extends Serializable implements ModpackData {
 
     const launcher = new Launcher({
       ...this.launchConfig,
-      root: this.dir,
+      root: this.gameDir,
       downloadManager: (await import('./downloads')).downloadManager,
 
       log4jConfigurationFile: supportLog4jConfigurationFile
@@ -378,7 +425,7 @@ export class Modpack extends Serializable implements ModpackData {
 
       paths: {
         libraryRoot: requiresOwnLibraries
-          ? paths.join(this.dir, 'libraries')
+          ? paths.join(this.gameDir, 'libraries')
           : minecraftLibrariesPath,
         assetRoot: minecraftAssetRootPath,
         versionRoot: minecraftVersionDirectoryPath,
@@ -461,9 +508,13 @@ export class Modpack extends Serializable implements ModpackData {
 
       await this.spawn(
         launcher,
+        auth,
         {
-          authorization: auth as never,
+          authorization: getSettings().wrapper.sandbox ? offlineAuth(auth.name, auth.uuid) : auth,
           javaPath,
+          environmentVariables:
+            this.modpackOptions?.environmentVariables ??
+            getSettings().getModpackDefaultOption('environmentVariables'),
           memory: {
             min: `${
               this.modpackOptions?.minRam ??
@@ -477,9 +528,14 @@ export class Modpack extends Serializable implements ModpackData {
           customLaunchArgs:
             this.modpackOptions?.customLaunchArgs ??
             getSettings().getModpackDefaultOption('customLaunchArgs'),
-          customJvmArgs:
+          customJvmArgs: (
             this.modpackOptions?.customJvmArgs ??
-            getSettings().getModpackDefaultOption('customJvmArgs'),
+            getSettings().getModpackDefaultOption('customJvmArgs')
+          ).concat(
+            this.loader.id === 'fabric'
+              ? ['-Dfabric.debug.disableModIds=better_log4j_config'] // we have our own better logging so better_log4j_config is incompatible
+              : [],
+          ),
           quickPlay,
         },
         ctx,
@@ -491,11 +547,15 @@ export class Modpack extends Serializable implements ModpackData {
 
   async spawn(
     launcher: Launcher,
-    launchOptions: LaunchOptions & { javaPath: string },
+    auth: Authorization,
+    launchOptions: LaunchOptions & {
+      javaPath: string;
+      environmentVariables: Record<string, string>;
+    },
     ctx: ProcessContext,
   ) {
     try {
-      await spawnWrapper(launcher, launchOptions, ctx);
+      await spawnWrapper(launcher, auth, launchOptions, ctx);
     } catch (e) {
       ctx.cancel();
       throw error('Failed to launch wrapper', e);
@@ -572,7 +632,7 @@ export class Modpack extends Serializable implements ModpackData {
     const id = name + '-' + randomUUID();
 
     this.save();
-    fs.cpSync(this.dir, paths.join(stashesPath, id), {
+    fsExtra.cpSync(this.dir, paths.join(stashesPath, id), {
       recursive: true,
       filter: (source) => {
         if (
@@ -581,15 +641,15 @@ export class Modpack extends Serializable implements ModpackData {
         )
           return true;
 
-        const stat = fs.statSync(source);
+        const stat = fsExtra.statSync(source);
 
         const s = source.replaceAll('\\', '/');
         const includePaths = [
-          'defaultconfigs',
-          'mods',
-          'config',
+          'minecraft/defaultconfigs',
+          'minecraft/mods',
+          'minecraft/config',
+          'minecraft/options.txt',
           'data.json',
-          'options.txt',
         ];
 
         for (let i = 0; i < includePaths.length; i++) {
@@ -615,18 +675,18 @@ export class Modpack extends Serializable implements ModpackData {
   removeStash(id: string) {
     const stashPath = paths.join(stashesPath, id);
 
-    if (!fs.existsSync(stashPath)) {
+    if (!fsExtra.existsSync(stashPath)) {
       throw new Error(
         `Could not delete stash "${id}" because the folder does not exist`,
       );
     }
 
-    fs.rmSync(stashPath, { recursive: true });
+    fsExtra.rmSync(stashPath, { recursive: true });
     this.stashes = this.stashes.filter((stash) => stash.id !== id);
   }
 
   openExplorer() {
-    if (!fs.existsSync(this.dir)) fs.mkdirSync(this.dir);
+    if (!fsExtra.existsSync(this.dir)) fsExtra.mkdirSync(this.dir);
 
     this.save();
 
@@ -644,13 +704,13 @@ export class Modpack extends Serializable implements ModpackData {
   write() {
     if (
       this.isDeleted &&
-      fs.existsSync(this.dir) &&
+      fsExtra.existsSync(this.dir) &&
       !this.hasBeenLaunchedThisSession
     ) {
       // Copy screenshots to global screenshots directory
       copyFilesWithRenameSync(this.screenshotsPath, screenshotsPath);
 
-      fs.rmSync(this.dir, { recursive: true, force: true });
+      fsExtra.rmSync(this.dir, { recursive: true, force: true });
       return;
     }
 
@@ -658,20 +718,20 @@ export class Modpack extends Serializable implements ModpackData {
   }
 
   save() {
-    if (!fs.existsSync(this.dir)) {
-      fs.mkdirSync(this.dir, { recursive: true });
+    if (!fsExtra.existsSync(this.dir)) {
+      fsExtra.mkdirSync(this.dir, { recursive: true });
     }
 
-    fs.writeFileSync(this.dataPath, JSON.stringify(this));
+    fsExtra.writeFileSync(this.dataPath, JSON.stringify(this));
   }
 
   static loadSync(dir: string) {
     const modpackDataPath = paths.join(modpacksPath, dir, 'data.json');
 
-    if (!fs.existsSync(modpackDataPath)) return false;
+    if (!fsExtra.existsSync(modpackDataPath)) return false;
 
     return Modpack.fromJSON(
-      fs.readFileSync(modpackDataPath, 'utf8'),
+      fsExtra.readFileSync(modpackDataPath, 'utf8'),
       Modpack,
       dir,
     );
@@ -682,7 +742,7 @@ export class Modpack extends Serializable implements ModpackData {
 
     let json: string;
     try {
-      json = await fs.readFile(modpackDataPath, 'utf8');
+      json = await fsExtra.readFile(modpackDataPath, 'utf8');
     } catch {
       return false;
     }
@@ -743,9 +803,7 @@ export class Modpack extends Serializable implements ModpackData {
   }
 
   contents() {
-    const types = ['mods', 'shaderpacks', 'resourcepacks'] as const;
-
-    return types.map((type) => this.content(type));
+    return contentTypes.map((type) => this.content(type));
   }
 
   static async searchModpack(query: string) {
@@ -820,14 +878,14 @@ export class Modpack extends Serializable implements ModpackData {
   }
 
   setIcon(path: string) {
-    fs.cpSync(path, this.iconPath);
+    fsExtra.cpSync(path, this.iconPath);
     this.invalidate();
   }
 
   setIconFromUrl(url: string) {
     if (url.startsWith('data:')) {
       const base64 = url.replace(/^data:.+;base64,/, '');
-      fs.writeFileSync(this.iconPath, Buffer.from(base64, 'base64'));
+      fsExtra.writeFileSync(this.iconPath, Buffer.from(base64, 'base64'));
       return this.invalidate();
     }
 
@@ -838,8 +896,8 @@ export class Modpack extends Serializable implements ModpackData {
     this.logger.log('reset icon');
     const iconPath = this.iconPath;
 
-    if (fs.existsSync(iconPath)) {
-      fs.rmSync(iconPath);
+    if (fsExtra.existsSync(iconPath)) {
+      fsExtra.rmSync(iconPath);
       this.invalidate();
     }
   }
@@ -855,14 +913,14 @@ export class Modpack extends Serializable implements ModpackData {
   }
 
   createDefault(file: string) {
-    const source = paths.join(this.dir, file);
+    const source = paths.join(this.gameDir, file);
 
-    if (!fs.existsSync(source)) {
+    if (!fsExtra.existsSync(source)) {
       this.logger.warn(source, 'does not exist');
       return;
     }
 
-    return fs.promises.cp(source, paths.join(defaultsPath, file), {
+    return fsExtra.promises.cp(source, paths.join(defaultsPath, file), {
       force: true,
       recursive: true,
     });
@@ -882,7 +940,7 @@ export class Modpack extends Serializable implements ModpackData {
         // TODO Only include png-to-ico in windows builds
         const ico = await (await import('png-to-ico')).default(this.iconPath);
         windowsIconPath = paths.join(this.dir, 'icon.ico');
-        fs.writeFileSync(windowsIconPath, ico);
+        fsExtra.writeFileSync(windowsIconPath, ico);
       }
 
       shell.writeShortcutLink(shortcutPath, {
@@ -910,9 +968,9 @@ Terminal=false
 Categories=Game;
 `;
 
-      await fs.writeFile(filePath, content, 'utf8');
+      await fsExtra.writeFile(filePath, content, 'utf8');
 
-      await fs.chmod(filePath, 0o755);
+      await fsExtra.chmod(filePath, 0o755);
       return;
     }
 

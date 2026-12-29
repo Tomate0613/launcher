@@ -29,7 +29,7 @@
           openal
 
           ## openal
-          alsa-lib
+          # alsa-lib TODO
           libjack2
           libpulseaudio
           pipewire
@@ -119,15 +119,15 @@
           };
           lib = pkgs.lib;
         in
-        {
-          default = pkgs.callPackage ./launcher.nix {
+        rec {
+          default = pkgs.callPackage ./nix/launcher.nix {
             inherit
               runtimeLibs
               ;
 
             mc-wrapper = self.packages.${system}.mc-wrapper;
 
-            electron = pkgs.electron_44;
+            electron = pkgs.electron_45;
 
             jdks = with pkgs; [
               jdk21
@@ -145,23 +145,57 @@
 
               nativeBuildInputs = with pkgs; [
                 pkg-config
+                  gradle_9
               ];
 
               buildInputs = with pkgs; [
                 dbus
                 libseccomp
+                zstd
+                openssl
+                aws-lc
+                jdk25
               ];
 
               src = ./mc-wrapper;
+
+
+              mitmCache = pkgs.gradle.fetchDeps {
+                inherit (finalAttrs) pname;
+                data = ./nix/mc-wrapper-gradle-deps.json;
+                  pkg = mc-wrapper;
+              };
+
+              gradleUpdateScript = ''
+                runHook preBuild
+                runHook preGradleUpdate
+
+                cd packages/modrinth-sandbox/agent
+                gradle nixDownloadDeps
+
+                runHook postGradleUpdate
+              '';
+
+              gradleFlags = [
+                "-Dfile.encoding=utf-8"
+                "--no-configuration-cache"
+              ];
+
+              dontUseGradleBuild = true;
+              dontUseGradleCheck = true;
+
+              __darwinAllowLocalNetworking = true;
+
 
               cargoLock = {
                 lockFile = ./mc-wrapper/Cargo.lock;
 
                 outputHashes = {
-                  "command-5.3.1" = "sha256-/v/455uDK9bRB3JOdcJPfXlN5eRh01scgaluknR0Xcc=";
+                  "modrinth-sandbox-0.1.0" = "sha256-6SZo1TZKs5fn4G9G+EWB8KUF/OjZCKCgDtZ1vFlVQUg=";
                 };
               };
             });
+          tomate-launcher = default;
         }
       );
 

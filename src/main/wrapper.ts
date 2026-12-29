@@ -3,9 +3,7 @@ import cp from 'node:child_process';
 import { log } from '../common/logging/log';
 import { randomUUID } from 'node:crypto';
 import {
-  javaInstallationsPath,
-  log4jConfigPath,
-  minecraftRootPath,
+  persistentPath,
   sandboxPath,
   socketsStatePath,
 } from './paths';
@@ -14,7 +12,11 @@ import fsSync from 'node:fs';
 import path, { dirname } from 'node:path';
 import { runOnClose, withPlatformExtension } from './utils';
 import { is } from '@electron-toolkit/utils';
-import { Launcher, type LaunchOptions } from 'tomate-launcher-core';
+import {
+  Launcher,
+  type Authorization,
+  type LaunchOptions,
+} from 'tomate-launcher-core';
 import { ProcessContext } from './process';
 import { getSettings } from './data';
 import { fileURLToPath } from 'node:url';
@@ -105,29 +107,40 @@ function connectSocket(socketId: string, onResourceManagerLoaded?: () => void) {
 
 export async function spawnWrapper(
   launcher: Launcher,
-  launchOptions: LaunchOptions & { javaPath: string },
+  auth: Authorization,
+  launchOptions: LaunchOptions & {
+    javaPath: string;
+    environmentVariables: Record<string, string>;
+  },
   ctx: ProcessContext,
 ) {
   logger.log('Spawning mc-wrapper');
   const id = randomUUID();
 
+  const summary = (await launcher.launchSummary(launchOptions)) as any;
+
+  summary.jrePath = path.dirname(path.dirname(launchOptions.javaPath));
+  delete summary.javaPath;
+
+  summary.launcherSandboxPath = sandboxPath;
+
+  summary.uuid = auth.uuid;
+  summary.token = auth.access_token;
+
+  if (launcher.options.log4jConfigurationFile) {
+    summary.extraReadonly.push(launcher.options.log4jConfigurationFile);
+  }
+
   const wrapperArgs = [
     '--instance-id',
     id,
-    '--game-executable',
-    launchOptions.javaPath,
-    '--game-args',
-    JSON.stringify(await launcher.getLaunchArguments(launchOptions)),
-    '--game-dir',
-    launcher.options.root,
-    '--minecraft-dir',
-    minecraftRootPath,
+    '--summary',
+    JSON.stringify(summary),
+    '--env',
+    JSON.stringify(launchOptions.environmentVariables ?? []),
+    '--persistent-dir',
+    persistentPath
   ];
-
-  const jdksOverriden = !!process.env.TOMATE_LAUNCHER_JDKS;
-  if (!jdksOverriden) {
-    wrapperArgs.push('--launcher-java-dir', javaInstallationsPath);
-  }
 
   if (getSettings().reopenAfterGameClose()) {
     wrapperArgs.push(
@@ -139,14 +152,7 @@ export async function spawnWrapper(
   }
 
   if (getSettings().wrapper.sandbox) {
-    wrapperArgs.push('--sandbox-dir', sandboxPath);
-  }
-
-  if (launcher.options.log4jConfigurationFile) {
-    wrapperArgs.push(
-      '--additional-read-dirs',
-      JSON.stringify([log4jConfigPath]),
-    );
+    wrapperArgs.push('--sandbox');
   }
 
   const wrapper = getWrapperExecutable();
