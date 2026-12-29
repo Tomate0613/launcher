@@ -175,8 +175,8 @@ pub async fn setup_minecraft_command_unsandboxed(
     command.stdin = minecraft.stdin;
     command.stdout = minecraft.stdout;
     command.stderr = minecraft.stderr;
-    command.app_container_name = "ModrinthMinecraftSandbox".into();
-    command.app_container_description =
+    command.sandbox_name = "ModrinthMinecraftSandbox".into();
+    command.sandbox_description =
         "Sandbox for Minecraft instances created by `modrinth-sandbox`".into();
 
     return Ok(command);
