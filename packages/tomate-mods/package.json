@@ -17,7 +17,8 @@
     "build:esm": "tsc -p tsconfig.esm.json",
     "build:cjs": "tsc -p tsconfig.cjs.json",
     "prepare": "pnpm build",
-    "script": "node scripts/index.ts"
+    "script": "node scripts/index.ts",
+    "typecheck": "tsc -p tsconfig.esm.json --noEmit"
   },
   "files": [
     "dist"
@@ -36,7 +37,7 @@
     "@xmcl/unzip": "^2.2.0",
     "axios": "^1.23.0",
     "murmur2": "^1.0.2",
-    "p-queue": "^9.3.5"
+    "p-queue": "^10.0.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
