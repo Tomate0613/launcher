@@ -28,5 +28,5 @@ jobs:
         with:
           name: Dist-${{ runner.os }}
           path: |
-            dist/**
-            extra-binaries/**
+            packages/launcher/dist/**
+            packages/launcher/extra-binaries/**
