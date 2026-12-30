@@ -13,7 +13,7 @@ uuid = {version="1.21.0", features=["v4"]}
 modrinth-sandbox = {package = "modrinth-sandbox", path = "vendor/modrinth-sandbox"}
 reqwest = { version = "0.13.5", features = ["default-tls", "http2"] }
 # command = {package = "command", path = "../../pandora-launcher/crates/command/"}
-tokio = "1.52.3"
+tokio = { version = "1.52.3", features = ["full"] }
 anyhow = "1.0.105"
 tracing = "0.1.44"
 tracing-subscriber = "0.3.23"
