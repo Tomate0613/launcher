@@ -30,7 +30,7 @@ pkgs.stdenv.mkDerivation (finalAttrs: {
     inherit (finalAttrs) pname version src;
     inherit pnpm;
     fetcherVersion = 5;
-    hash = "sha256-jZduca/xv/SlXRylWVsVVj/vJCEfFkNXPFwk+jwuGZo=";
+    hash = "sha256-x5rNKfosQzwn+QeBZ1JoLJ6guzCJYKG7LzFt7bIuVaA=";
   };
 
   preBuild =
