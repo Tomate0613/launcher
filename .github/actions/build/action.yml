@@ -60,7 +60,7 @@ runs:
 
     - name: build windows
       if: runner.os == 'Windows'
-      run: pnpm --filter tomate-lancher build:win --publish ${{ inputs.publish }}
+      run: pnpm --filter tomate-launcher build:win --publish ${{ inputs.publish }}
       shell: bash
 
 
