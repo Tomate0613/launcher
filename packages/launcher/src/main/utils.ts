@@ -8,18 +8,12 @@ const logger = log('utils');
 
 export const noop = () => {};
 
-/**
- * Ensures that a directory exists, creates it if it doesn't
- */
 export function ensureDirectoryExistsSync(directoryPath: string) {
   if (!fsSync.existsSync(directoryPath)) {
     fsSync.mkdirSync(directoryPath, { recursive: true });
   }
 }
 
-/**
- * Removes the directory if it is empty
- */
 export function deleteDirectoryIfEmptySync(directoryPath: string) {
   if (
     fsSync.existsSync(directoryPath) &&
